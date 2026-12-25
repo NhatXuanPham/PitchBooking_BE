@@ -1,7 +1,10 @@
 import { Module } from '@nestjs/common';
-import { ConfigModule } from '@nestjs/config';
+import { AuthenticationModule, type Duration } from '@nestjs/authentication';
+import { ConfigModule, ConfigService } from '@nestjs/config';
 import { APP_FILTER } from '@nestjs/core';
 import { createObserveModule } from '@nestjs/observe';
+import { AuthModule } from './modules/auth/auth.module.js';
+import { UsersModule } from './modules/users/users.module.js';
 import { PrismaModule } from './shared/infrastructure/database/prisma.module.js';
 import { DomainExceptionFilter } from './shared/presentation/filters/domain-exception.filter.js';
 
@@ -19,6 +22,22 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
       serviceId: 'PitchBooking_BE',
     }),
     PrismaModule,
+    AuthenticationModule.forRootAsync({
+      inject: [ConfigService],
+      useFactory: (configService: ConfigService) => ({
+        accessToken: {
+          key: configService.getOrThrow<string>('JWT_SECRET'),
+          ttl: (configService.get<string>('JWT_ACCESS_TTL') ||
+            '15m') as Duration,
+        },
+        refreshToken: {
+          ttl: (configService.get<string>('JWT_REFRESH_TTL') ||
+            '14d') as Duration,
+        },
+      }),
+    }),
+    UsersModule,
+    AuthModule,
   ],
   providers: [
     {
@@ -27,4 +46,4 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     },
   ],
 })
-export class AppModule {}
+export class AppModule { }
